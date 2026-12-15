@@ -47,15 +47,15 @@ function makeDefinition(report,logo,options){
     const kids=Array.from(section.children),heading=kids.shift();
     const label=textOf(heading),items=kids.map(node).filter(Boolean);
     if(!items.length)continue;
-    const hd={columns:[{canvas:[{type:"rect",x:0,y:0,w:2.5,h:17,color:SOFTGREEN,lineWidth:0}],width:5},txt(label,{fontSize:12,bold:true,margin:[2,0,0,0]})],margin:[0,13,0,6],headlineLevel:1};
+    const hd={columns:[{canvas:[{type:"rect",x:0,y:0,w:2.5,h:17,color:GREEN,lineWidth:0}],width:5},txt(label,{fontSize:12,bold:true,margin:[2,0,0,0]})],margin:[0,13,0,6],headlineLevel:1};
     // A heading is kept with its first real item; longer tables paginate with repeated headers.
     const short=items.length===1&&(kids[0]?.tagName!=="TABLE"||kids[0].querySelectorAll("tr").length<=6);
     if(short)content.push({stack:[hd,items[0]],unbreakable:true});
     else{content.push(hd,...items);}
   }
-  const header=(page)=>({margin:[M,16,M,0],stack:[{columns:[{svg:logo,width:41,height:41,margin:[0,0,10,0]},{stack:[txt("SrScint · GrAL",{fontSize:11.5,bold:true}),txt("Estrontzio erradioaktiboaren determinazioa",{font:serif,fontSize:8.5,color:MUTED})],margin:[0,4,0,0]},{stack:[txt(code,{fontSize:9,bold:true,alignment:"right"}),txt((options.date||"—")+" · v1.5",{fontSize:7.7,color:MUTED,alignment:"right"})],width:170,margin:[0,4,0,0]}]},{canvas:[{type:"line",x1:0,y1:1,x2:CW,y2:1,lineWidth:2,lineColor:GREEN}]}]});
+  const header=(page)=>({margin:[M,16,M,0],stack:[{columns:[{svg:logo,width:41,height:41,margin:[0,0,10,0]},{stack:[txt("SrScint · GrAL",{fontSize:11.5,bold:true}),txt("Estrontzio erradioaktiboaren determinazioa",{font:serif,fontSize:8.5,color:MUTED})],margin:[0,4,0,0]},{stack:[txt(code,{fontSize:9,bold:true,alignment:"right"}),txt((options.date||"—")+" · v1.5.1",{fontSize:7.7,color:MUTED,alignment:"right"})],width:170,margin:[0,4,0,0]}]},{canvas:[{type:"line",x1:0,y1:1,x2:CW,y2:1,lineWidth:2,lineColor:GREEN}]}]});
   const footer=(page,pages)=>({margin:[M,0,M,17],stack:[{canvas:[{type:"line",x1:0,y1:0,x2:CW,y2:0,lineWidth:1,lineColor:GREEN}]},{columns:[txt(code,{font:serif,fontSize:8.2,color:MUTED}),txt(title+" · "+page+" / "+pages,{font:serif,fontSize:8.2,color:MUTED,alignment:"right"})],margin:[0,5,0,0]}]});
-  return {pageSize:"A4",pageMargins:[M,77,M,50],defaultStyle:{font:sans,fontSize:10.3,color:INK,lineHeight:1.18},header,footer,content,info:{title:code+" · "+title,author:options.author||"SrScint",subject:"GrAL · "+title,creator:"SrScint 1.5"},pageBreakBefore:(current,following)=>current.headlineLevel===1&&following.length===0};
+  return {pageSize:"A4",pageMargins:[M,77,M,50],defaultStyle:{font:sans,fontSize:10.3,color:INK,lineHeight:1.18},header,footer,content,info:{title:code+" · "+title,author:options.author||"SrScint",subject:"GrAL · "+title,creator:"SrScint 1.5.1"},pageBreakBefore:(current,following)=>current.headlineLevel===1&&following.length===0};
 }
 async function download(report,options){
   if(!report?.querySelector(".docBlock"))throw new Error("Txostena ez dago prest.");
