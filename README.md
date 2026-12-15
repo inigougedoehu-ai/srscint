@@ -1,4 +1,4 @@
-# SrScint 1.6
+# SrScint 1.7
 Prototipo de TFG en euskera. Frontend estático, Google Sheets como registro privado, Google Apps Script como API. No validado por el laboratorio.
 
 ## Instalación
@@ -19,3 +19,10 @@ Diseño: retícula de 12 columnas, Uniberdea #5FD790, blanco y Lurra #EEECE9, se
 - Los selectores consultan los registros por `list` y `get` y muestran únicamente candidatos con magnitudes compatibles. Los fallos de lectura se indican; si falta el identificador de la revisión anterior en la respuesta de la API, no se puede garantizar una genealogía completa.
 - La API y el formato de registro 0.2 permanecen sin cambios. No se sobrescriben ni borran ensayos desde la aplicación.
 - La versión de interfaz no implica validación metrológica del método.
+
+## Análisis experimental (1.7)
+- Pestaña Analisia: comparación de blancos, medidas repetidas de un blanco, rendimientos químicos y calibraciones. Selección de grupos por metadatos; no sustituye la comprobación de comparabilidad experimental. Las abscisas de los gráficos de comparación representan el orden, no una escala temporal continua.
+- Se utilizan registros con tipo explícito, excluyendo simulaciones, muestras, registros marcados como incompletos y revisiones sustituidas identificables. Si faltan metadatos de filiación o hay ramas de revisiones, se advierte que no debe suponerse independencia de las observaciones. Las barras son incertidumbres estándar, no límites de control; las incertidumbres ausentes no se sustituyen por cero.
+- Simulador independiente para actividad absoluta en Bq (visualización en mBq), M=1, u(M)=0 y k=1,65, basado en un blanco guardado. Permite variar T, eficiencia, rendimiento, incertidumbres relativas y lambda*t constante. Calcula LC, LID, límite asintótico con T_B fijo y el tiempo para un LID objetivo. Valores iniciales hipotéticos; no validación experimental. No se guarda automáticamente ninguna simulación.
+- Descarga local de CSV y SVG; no modifica registros, API 0.2 ni motor de cálculo. Pruebas de código con datos sintéticos, incluyendo selección de fuentes, exclusión de revisiones y concordancia con el resultado del blanco de referencia. Interfaz y API real pendientes de comprobación en Safari.
+- La importación de ficheros de laboratorio queda retirada; se mantiene el pegado de tablas previo a esta versión.
