@@ -140,7 +140,7 @@ function render(){
  $("resumeTrial").hidden=!stored&&!hasEdits();
 }
 function reset(type="blank"){
- if(saving||linkBusy)return false;if(!stored&&hasEdits()&&!confirm("Gorde gabeko aldaketak eta tokiko zirriborroa baztertu?"))return false;clearDraft();
+ if(saving||linkBusy)return false;if(!stored&&hasEdits()&&!confirm("Gorde gabeko aldaketak eta tokiko zirriborroa baztertu?"))return false;clearDraft();window.SrLabImport.clear();
  for(const id of fieldIds)$(id).value=defaults[id];$("date").value=new Date().toLocaleDateString("sv-SE");$("trialType").value=type;recordId=null;stored=false;savePending=null;links={};legacyBlankEstimate=false;showMissing=false;setBlankCount(3);updatePanels(true);msg("");tab("work");calculate();return true;
 }
 function complete(){return stages.every(s=>(s.optional&&s.state!=="invalid")||s.state==="complete")}
@@ -151,7 +151,7 @@ function openRecord(id,copy=false){if(saving||linkBusy)return;if(!stored&&hasEdi
 function prepareCopy(){
  // Duplicate conditions, not experimental observations or a historical version identifier.
  const t=kind(),keepBlank=!!links.blankRef&&t!=="blank",oldCode=$("sample").value;
- recordId=null;stored=false;savePending=null;legacyBlankEstimate=false;
+ recordId=null;stored=false;savePending=null;legacyBlankEstimate=false;window.SrLabImport.clear();
  $("sample").value="";$("date").value=new Date().toLocaleDateString("sv-SE");
  for(const id of ["notes","qFile","qSample","qDate","qCycle","qComment","eg","egBefore","lg","mass","aliquot","vw","c0","cw","uMass0","uMassW"])$(id).value=defaults[id];
  if(!keepBlank){for(let n=0;n<MAX_BLANK;n++)for(let j=0;j<4;j++)$("b"+n+j).value="";$("blankCode").value="";delete links.blankRef;setBlankCount(3)}
