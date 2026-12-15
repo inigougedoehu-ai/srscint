@@ -4,15 +4,15 @@
 let issues=[],stages=[],showMissing=false,records=[],loadState="idle",request=0;
 const TYPES=[["blank","Hondoaren karakterizazioa","Zuria","experimental","activity"],["recovery","Errendimendu kimikoa","AAS bidezko masa-balantzea","experimental","flask"],["calibration","Detekzio-eraginkortasuna","Kalibrazioa","experimental","target"],["sample","Aktibitatearen determinazioa","Lagina","experimental","tube"],["simulation","Simulazioa","Erabaki-atalasea eta detekzio-muga","simulation","calculator"],["full","Saiakuntza osoa","Kalkulu-prozesu integratua","integrated","layers"]];
 const ICONS={
- activity:'<path d="M3 12h4l3-7 4 14 3-7h4"/>',
- flask:'<path d="M9 3h6M10 3v7L4 19a1.4 1.4 0 0 0 1.2 2h13.6A1.4 1.4 0 0 0 20 19l-6-9V3M7 15h10"/>',
- target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
- tube:'<path d="M14 3l7 7M17 6 6 17a3.5 3.5 0 0 1-5-5L12 1" transform="translate(2 2) scale(.86)"/><path d="m8 13 4 4"/>',
- calculator:'<rect x="5" y="2.5" width="14" height="19" rx="1"/><path d="M8 6h8v4H8zM8 14h1m6 0h1m-8 4h1m6 0h1"/>',
- layers:'<path d="m12 3 10 5-10 5L2 8l10-5ZM2 12l10 5 10-5M2 16l10 5 10-5"/>',
- arrow:'<path d="M5 19 19 5M8 5h11v11"/>'
+ activity:'<path d="M2.5 12h4.2l3-7.5 4.6 15 3-7.5h5.2"/>',
+ flask:'<path d="M9 3h6M10 3v7.5l-5.8 8.8A1.1 1.1 0 0 0 5.1 21h13.8a1.1 1.1 0 0 0 .9-1.7L14 10.5V3M7 15h10"/>',
+ target:'<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".7"/>',
+ tube:'<rect x="7.5" y="3" width="9" height="4" rx=".8"/><path d="M8.5 7v11a3 3 0 0 0 3 3h1a3 3 0 0 0 3-3V7M8.5 14h7"/>',
+ calculator:'<rect x="5.5" y="2.5" width="13" height="19" rx="1.5"/><path d="M8.5 6h7v4h-7zM8.5 14h2m3 0h2m-7 4h2m3 0h2"/>',
+ layers:'<path d="m12 3 9 4.5-9 4.5-9-4.5L12 3ZM3 12l9 4.5 9-4.5M3 16.5l9 4.5 9-4.5"/>',
+ arrow:'<path d="M4.5 12h15m-5.5-5.5 5.5 5.5-5.5 5.5"/>'
 };
-function iconMarkup(name){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+(ICONS[name]||'')+'</svg>'}
+function iconMarkup(name){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+(ICONS[name]||'')+'</svg>'}
 function updateTrialIdentity(){const type=TYPES.find(t=>t[0]===kind())||TYPES[0],icon=$("trialIcon");if(!icon)return;if(icon.dataset.type!==type[0]){icon.dataset.type=type[0];icon.dataset.family=type[3];icon.innerHTML=iconMarkup(type[4]);}$("trialKindTitle").textContent=type[1];}
 
 const text=(tag,value,className="")=>{const el=document.createElement(tag);el.className=className;el.textContent=value;return el};
