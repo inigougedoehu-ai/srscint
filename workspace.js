@@ -75,7 +75,9 @@ function reset(type="blank"){
  if(saving||linkBusy)return false;if(!stored&&hasEdits()&&!confirm("Gorde gabeko aldaketak baztertu?"))return false;
  for(const id of fieldIds)$(id).value=defaults[id];$("date").value=new Date().toLocaleDateString("sv-SE");$("trialType").value=type;recordId=null;stored=false;savePending=null;links={};legacyBlankEstimate=false;showMissing=false;setBlankCount(3);updatePanels(true);msg("");tab("work");calculate();return true;
 }
-function beforeSave(){showMissing=true;render();return stages.every(s=>s.optional&&s.state!=="invalid"||s.state==="complete")||confirm("Saiakuntza osatu gabe dago edo datuak berrikusi behar dira. Osatu gabeko erregistro gisa gorde nahi duzu?")}
+function complete(){return stages.every(s=>(s.optional&&s.state!=="invalid")||s.state==="complete")}
+function state(){return complete()?"complete":"incomplete"}
+function beforeSave(){showMissing=true;render();return complete()||confirm("Saiakuntza osatu gabe dago edo datuak berrikusi behar dira. Osatu gabeko erregistro gisa gorde nahi duzu?")}
 function sort(rows,mode="recent"){return [...rows].sort((a,b)=>{if(mode==="code")return String(a.sample||"").localeCompare(String(b.sample||""),"eu");const x=String(a.savedAt||a.date||""),y=String(b.savedAt||b.date||"");return mode==="oldest"?x.localeCompare(y):y.localeCompare(x)})}
 function openRecord(id){if(saving||linkBusy)return;if(!stored&&hasEdits()&&!confirm("Gorde gabeko aldaketak baztertu?"))return;const before=JSON.stringify(inputs()),parent=recordId;linkBusy=true;api("get",{id}).then(d=>{if(JSON.stringify(inputs())!==before||recordId!==parent)throw Error("Saiakuntza aldatu da; saiatu berriz.");restoreRecord(d.record);showMissing=false;tab("work");calculate();msg("Erregistroa irekita. Aldaketak bertsio berri gisa gordeko dira.")}).catch(e=>msg(e.message)).finally(()=>{linkBusy=false})}
 function row(r){const root=text("div","","historyrow"),detail=text("div","","recordDetail"),b=text("b",r.sample||"—"),small=text("small",[r.date,r.savedAt].filter(Boolean).join(" · "));small.title=r.id||"";detail.append(b,small);const btn=text("button","Ireki →");btn.type="button";btn.onclick=()=>openRecord(r.id);root.append(detail,btn);return root}
@@ -91,5 +93,5 @@ function init(){const root=$("homeTypes");for(const [i,[type,label,desc]] of TYP
  $("resumeTrial").onclick=()=>tab("work");$("allRecords").onclick=()=>tab("history");$("recordSearch").oninput=renderRecords;$("recordOrder").onchange=renderRecords;
  window.addEventListener("beforeunload",e=>{if(!stored&&hasEdits()){e.preventDefault();e.returnValue="";}});
 }
-window.SrWorkspace={init,render,reset,beforeSave,loadRecords,forget,sort,validate};
+window.SrWorkspace={init,render,reset,beforeSave,loadRecords,forget,sort,validate,state};
 })();
