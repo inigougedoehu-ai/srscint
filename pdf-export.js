@@ -1,7 +1,7 @@
 /* SrScint PDF export. pdfmake 0.2.20 and Roboto are served locally. */
 (function(){
 "use strict";
-const W=595.28,H=841.89,M=56.69,CW=W-2*M,INK="#171916",MUTED="#656861",GREEN="#5FD790",LINE="#D5D4CE",PAPER="#EEECE9";
+const W=595.28,H=841.89,M=56.69,CW=W-2*M,INK="#171916",MUTED="#656861",GREEN="#5FD790",LINE="#D5D4CE",PAPER="#EEECE9",SOFTGREEN="#B2FBBF",STRIPE="#EBEBEB";
 let loaded;
 const scripts=["vendor/pdfmake-0.2.20.min.js","vendor/pdfmake-0.2.20-fonts.js"];
 function loadScript(src){return new Promise((resolve,reject)=>{const a=document.createElement("script");a.src=src;a.onload=resolve;a.onerror=()=>{a.remove();reject(new Error("Ezin izan da PDF liburutegia kargatu: "+src));};document.head.append(a);});}
@@ -13,25 +13,26 @@ const subMap={"ᵦ":"B","ᵥ":"w","ᵤ":"U","ₐ":"a","ₜ":"t","ₓ":"x","ₗ":
 function rich(x,typography,family,bold){let out=[],buf="",font=family;const flush=()=>{if(buf){out.push({text:buf,font});buf=""}};const fontFor=c=>!typography||typography.has(family,bold,c.codePointAt(0))?family:"Roboto";for(let c of String(x??"")){if(c in subMap){flush();const t=subMap[c];out.push({text:t,sub:true,fontSize:7,font:fontFor(t)});continue}if(c==="\u0304")c="\u00AF";const next=fontFor(c);if(next!==font){flush();font=next}buf+=c}flush();return out.length?out:[{text:"",font:family}];}
 const textFactory=typography=>(x,extra={})=>{const font=extra.font||(typography?"EHUSans":"Roboto");return {text:rich(x,typography,font,!!extra.bold),...extra,font}};
 const xml=x=>String(x).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
-function tableNode(el,annex,txt){
+function tableNode(el,annex,txt,typography){
   const trs=Array.from(el.querySelectorAll("tr"));if(!trs.length)return null;
   const header=Array.from(trs[0].children).map(textOf),n=header.length;
   const widths=n===5?[53,92,"*","*","*"]:n===4?(header[1]==="Ikurra"?["*",54,79,53]:["*",79,79,49]):n===3?["*",105,65]:[112,"*"];
   const body=trs.map((tr,j)=>Array.from(tr.children).map((cell,k)=>{
-    const a=cell.classList.contains("numCell")?"right":(header[k]==="Unitatea"?"left":"left");
-    return txt(textOf(cell),{alignment:a,bold:j===0||tr.classList.contains("emphasis"),fontSize:j===0?9.5:9.6,color:INK,fillColor:j===0?PAPER:undefined});
+    const a=cell.classList.contains("numCell")?"right":(header[k]==="Unitatea"?"center":"left");
+    const emphasis=tr.classList.contains("emphasis");
+    return txt(textOf(cell),{alignment:a,font:typography?(j===0||emphasis?"EHUSans":"EHUSansLight"):"Roboto",bold:emphasis,fontSize:10.1,color:INK,fillColor:j===0?SOFTGREEN:j%2===0?STRIPE:"#FFFFFF"});
   }));
-  const result={table:{headerRows:1,keepWithHeaderRows:1,dontBreakRows:true,widths,body},layout:{hLineWidth:(i,node)=>i===0||i===node.table.body.length?0.65:0.35,vLineWidth:()=>0,hLineColor:()=>LINE,paddingLeft:()=>4,paddingRight:()=>4,paddingTop:()=>4,paddingBottom:()=>4},margin:[0,4,0,8]};
+  const result={table:{headerRows:1,keepWithHeaderRows:1,dontBreakRows:true,widths,body},layout:{hLineWidth:()=>0,vLineWidth:()=>0,paddingLeft:()=>4,paddingRight:()=>4,paddingTop:()=>4,paddingBottom:()=>4},margin:[0,4,0,8]};
   return trs.length<=6?{stack:[result],unbreakable:true}:result;
 }
 function makeDefinition(report,logo,options){
-  const annex=!!options.annex,code=options.code||"SrScint",title=annex?"Kalkulu-eranskina":"Txosten teknikoa",content=[],typography=options.typography||null,txt=textFactory(typography),sans=typography?"EHUSans":"Roboto",serif=typography?"EHUSerif":"Roboto",rendered=options.rendered||new Map();let eqNumber=0;
+  const annex=!!options.annex,code=options.code||"SrScint",title=annex?"Kalkulu-eranskina":"Txosten teknikoa",content=[],typography=options.typography||null,txt=textFactory(typography),sans=typography?"EHUSans":"Roboto",serif=typography?"EHUSansLight":"Roboto",rendered=options.rendered||new Map();let eqNumber=0;
   const h2=report.querySelector("h2"),state=report.querySelector(".docState"),meta=Array.from(report.querySelectorAll(".docMeta div"));
-  content.push(txt(textOf(h2),{fontSize:18,bold:true,margin:[0,0,0,5]}),txt(textOf(state),{fontSize:9.5,color:MUTED,margin:[0,0,0,12]}));
-  const metaCells=meta.filter(e=>!["Erregistroaren IDa","Saiakuntzaren kodea","Data"].includes(textOf(e.querySelector("span")))).map(e=>({stack:[txt(textOf(e.querySelector("span")),{fontSize:8.8,color:MUTED}),txt(textOf(e.querySelector("b")),{fontSize:11,bold:true})],margin:[0,0,0,5]}));
+  content.push(txt(textOf(h2),{fontSize:18,bold:true,margin:[0,0,0,5]}),txt(textOf(state),{font:serif,fontSize:10,color:MUTED,margin:[0,0,0,12]}));
+  const metaCells=meta.filter(e=>!["Erregistroaren IDa","Saiakuntzaren kodea","Data"].includes(textOf(e.querySelector("span")))).map(e=>({stack:[txt(textOf(e.querySelector("span")),{font:serif,fontSize:9.5,color:MUTED}),txt(textOf(e.querySelector("b")),{fontSize:11,bold:true})],margin:[0,0,0,5]}));
   for(let j=0;j<metaCells.length;j+=3){let columns=metaCells.slice(j,j+3);while(columns.length<3)columns.push({text:""});content.push({columns,columnGap:14,margin:[0,0,0,4]});}
   function node(el){
-    if(el.tagName==="TABLE")return tableNode(el,annex,txt);
+    if(el.tagName==="TABLE")return tableNode(el,annex,txt,typography);
     if(el.classList.contains("docCalc")){
       const label=textOf(el.querySelector("b")),expr=el.querySelector(".expression"),sub=textOf(el.querySelector(".substitution")),m=expr?.querySelector("math");
       const pair=rendered.get(textOf(expr)+"\n"+sub),number=++eqNumber;
@@ -46,15 +47,15 @@ function makeDefinition(report,logo,options){
     const kids=Array.from(section.children),heading=kids.shift();
     const label=textOf(heading),items=kids.map(node).filter(Boolean);
     if(!items.length)continue;
-    const hd=txt(label,{fontSize:12,bold:true,margin:[0,12,0,5],headlineLevel:1});
+    const hd={columns:[{canvas:[{type:"rect",x:0,y:0,w:2.5,h:17,color:SOFTGREEN,lineWidth:0}],width:5},txt(label,{fontSize:12,bold:true,margin:[2,0,0,0]})],margin:[0,13,0,6],headlineLevel:1};
     // A heading is kept with its first real item; longer tables paginate with repeated headers.
     const short=items.length===1&&(kids[0]?.tagName!=="TABLE"||kids[0].querySelectorAll("tr").length<=6);
     if(short)content.push({stack:[hd,items[0]],unbreakable:true});
     else{content.push(hd,...items);}
   }
-  const header=(page)=>({margin:[M,16,M,0],stack:[{columns:[{svg:logo,width:41,height:41,margin:[0,0,10,0]},{stack:[txt("SrScint · GrAL",{fontSize:11.5,bold:true}),txt("Estrontzio erradioaktiboaren determinazioa",{fontSize:7.7,color:MUTED})],margin:[0,4,0,0]},{stack:[txt(code,{fontSize:9,bold:true,alignment:"right"}),txt((options.date||"—")+" · v1.3",{fontSize:7.7,color:MUTED,alignment:"right"})],width:170,margin:[0,4,0,0]}]},{canvas:[{type:"line",x1:0,y1:1,x2:CW,y2:1,lineWidth:2,lineColor:GREEN}]}]});
-  const footer=(page,pages)=>({margin:[M,0,M,17],stack:[{canvas:[{type:"line",x1:0,y1:0,x2:CW,y2:0,lineWidth:1,lineColor:GREEN}]},{columns:[txt(code,{fontSize:7.6,color:MUTED}),txt(title+" · "+page+" / "+pages,{fontSize:7.6,color:MUTED,alignment:"right"})],margin:[0,5,0,0]}]});
-  return {pageSize:"A4",pageMargins:[M,77,M,50],defaultStyle:{font:sans,fontSize:10.3,color:INK,lineHeight:1.18},header,footer,content,info:{title:code+" · "+title,author:options.author||"SrScint",subject:"GrAL · "+title,creator:"SrScint 1.3"},pageBreakBefore:(current,following)=>current.headlineLevel===1&&following.length===0};
+  const header=(page)=>({margin:[M,16,M,0],stack:[{columns:[{svg:logo,width:41,height:41,margin:[0,0,10,0]},{stack:[txt("SrScint · GrAL",{fontSize:11.5,bold:true}),txt("Estrontzio erradioaktiboaren determinazioa",{font:serif,fontSize:8.5,color:MUTED})],margin:[0,4,0,0]},{stack:[txt(code,{fontSize:9,bold:true,alignment:"right"}),txt((options.date||"—")+" · v1.4",{fontSize:7.7,color:MUTED,alignment:"right"})],width:170,margin:[0,4,0,0]}]},{canvas:[{type:"line",x1:0,y1:1,x2:CW,y2:1,lineWidth:2,lineColor:GREEN}]}]});
+  const footer=(page,pages)=>({margin:[M,0,M,17],stack:[{canvas:[{type:"line",x1:0,y1:0,x2:CW,y2:0,lineWidth:1,lineColor:GREEN}]},{columns:[txt(code,{font:serif,fontSize:8.2,color:MUTED}),txt(title+" · "+page+" / "+pages,{font:serif,fontSize:8.2,color:MUTED,alignment:"right"})],margin:[0,5,0,0]}]});
+  return {pageSize:"A4",pageMargins:[M,77,M,50],defaultStyle:{font:sans,fontSize:10.3,color:INK,lineHeight:1.18},header,footer,content,info:{title:code+" · "+title,author:options.author||"SrScint",subject:"GrAL · "+title,creator:"SrScint 1.4"},pageBreakBefore:(current,following)=>current.headlineLevel===1&&following.length===0};
 }
 async function download(report,options){
   if(!report?.querySelector(".docBlock"))throw new Error("Txostena ez dago prest.");
