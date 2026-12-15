@@ -45,8 +45,8 @@ function init(){const open=document.getElementById("fontSettings"),dialog=docume
   }catch(e){status("Ezin izan dira instalatu: "+e.message)}finally{install.disabled=false}};
   restored=restore();
 }
-function pdfConfig(){if(!current)return null;const vfs={},fonts={};for(const family of ["sans","serif"]){let reg=current[family+"Regular"],bold=current[family+"Bold"],rn="local-EHU-"+family+"-regular."+reg.ext,bn="local-EHU-"+family+"-bold."+bold.ext;vfs[rn]=reg.base64;vfs[bn]=bold.base64;fonts[family==="sans"?"EHUSans":"EHUSerif"]={normal:rn,bold:bn,italics:rn,bolditalics:bn}}
-  return {vfs,fonts,has:(family,bold,cp)=>current?.[(family==="EHUSerif"?"serif":"sans")+(bold?"Bold":"Regular")]?.has(cp)??false}
+function pdfConfig(){const snapshot=current;if(!snapshot)return null;const vfs={},fonts={};for(const family of ["sans","serif"]){let reg=snapshot[family+"Regular"],bold=snapshot[family+"Bold"],rn="local-EHU-"+family+"-regular."+reg.ext,bn="local-EHU-"+family+"-bold."+bold.ext;vfs[rn]=reg.base64;vfs[bn]=bold.base64;fonts[family==="sans"?"EHUSans":"EHUSerif"]={normal:rn,bold:bn,italics:rn,bolditalics:bn}}
+  return {vfs,fonts,has:(family,bold,cp)=>snapshot?.[(family==="EHUSerif"?"serif":"sans")+(bold?"Bold":"Regular")]?.has(cp)??false}
 }
 window.SrEHUFonts={init,ready:()=>restored||Promise.resolve(),pdfConfig,parseFont};
 })();
