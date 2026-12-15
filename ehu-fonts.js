@@ -1,4 +1,4 @@
-/* EHU typography: user-selected files, stored only on this browser. */
+/* EHU typography: load the institution's existing OTF assets from this application. */
 (function(){
 "use strict";
 const KEY="srscint.ehuFonts.v1",roles=["sansRegular","sansBold","serifRegular","serifBold"],names={sansRegular:"EHU Sans Regular",sansBold:"EHU Sans Bold",serifRegular:"EHU Serif Regular",serifBold:"EHU Serif Bold"};
@@ -35,15 +35,9 @@ function status(s){const el=document.getElementById("fontStatus");if(el)el.textC
 function update(){const e=document.getElementById("fontIndicator");if(e)e.textContent=current?"EHU · aktibo":"Letra-tipoa · lehenetsia";const r=document.getElementById("forgetFonts");if(r)r.disabled=!current}
 function restore(){try{const s=localStorage.getItem(KEY);if(s)return activate(JSON.parse(s)).then(()=>{update();status("EHU letra-tipoak gailu honetan aktibo daude.")}).catch(e=>{status("Ezin izan dira letra-tipoak leheneratu: "+e.message);update()})}catch(e){status(e.message)}return Promise.resolve()}
 let restored;
-function init(){const open=document.getElementById("fontSettings"),dialog=document.getElementById("fontDialog"),file=document.getElementById("fontFiles"),install=document.getElementById("installFonts");
-  open.onclick=()=>{dialog.showModal();update();status(current?"EHU letra-tipoak gailu honetan aktibo daude.":"Hautatu EHU Sans Regular/Bold eta EHU Serif Regular/Bold (lau fitxategiak batera edo ZIPa deskonprimitu ondoren).")};
-  document.getElementById("closeFonts").onclick=()=>dialog.close();
-  document.getElementById("forgetFonts").onclick=()=>{++pending;for(const f of faces)document.fonts.delete(f);faces=[];current=null;document.documentElement.classList.remove("ehuTypography");try{localStorage.removeItem(KEY)}catch{}update();status("Tokiko letra-tipoak kendu dira. Lehenetsitakoak erabiliko dira.");};
-  install.onclick=async()=>{if(!file.files.length){status("Hautatu letra-tipoen OTF edo TTF fitxategiak.");return}install.disabled=true;try{const data={};for(const f of file.files){if(f.size>2e6)throw Error("Fitxategia handiegia da: "+f.name);const bytes=new Uint8Array(await f.arrayBuffer()),font=parseFont(bytes);if(font.role)data[font.role]={name:f.name,base64:encode(bytes)}}
-    const missing=roles.filter(k=>!data[k]);if(missing.length)throw Error("Falta dira: "+missing.map(k=>names[k]).join(", "));
-    if(await activate(data)){try{localStorage.setItem(KEY,JSON.stringify(data));status("EHU letra-tipoak aktibo eta gailu honetan gordeta.")}catch{status("EHU letra-tipoak saio honetan aktibo. Nabigatzaileak ez du tokiko gordetzea baimendu.")}update();file.value=""}
-  }catch(e){status("Ezin izan dira instalatu: "+e.message)}finally{install.disabled=false}};
-  restored=restore();
+const supplied={sansRegular:"EHUSans.otf",sansBold:"EHUSans-Bold.otf",serifRegular:"EHUSerif.otf",serifBold:"EHUSerif-Bold.otf"};
+function init(){
+  restored=(async()=>{const data={};await Promise.all(roles.map(async k=>{const response=await fetch(supplied[k],{credentials:"same-origin"});if(!response.ok)throw Error(supplied[k]+" ezin izan da kargatu.");const bytes=new Uint8Array(await response.arrayBuffer());data[k]={name:supplied[k],base64:encode(bytes)};}));await activate(data);return true;})().catch(e=>{console.warn("SrScint EHU tipografia:",e);return false;});
 }
 function pdfConfig(){const snapshot=current;if(!snapshot)return null;const vfs={},fonts={};for(const family of ["sans","serif"]){let reg=snapshot[family+"Regular"],bold=snapshot[family+"Bold"],rn="local-EHU-"+family+"-regular."+reg.ext,bn="local-EHU-"+family+"-bold."+bold.ext;vfs[rn]=reg.base64;vfs[bn]=bold.base64;fonts[family==="sans"?"EHUSans":"EHUSerif"]={normal:rn,bold:bn,italics:rn,bolditalics:bn}}
   return {vfs,fonts,has:(family,bold,cp)=>snapshot?.[(family==="EHUSerif"?"serif":"sans")+(bold?"Bold":"Regular")]?.has(cp)??false}
