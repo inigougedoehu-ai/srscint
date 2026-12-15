@@ -2,6 +2,59 @@
 (function(){
 "use strict";
 let issues=[],stages=[],showMissing=false,records=[],loadState="idle",request=0;
+const DRAFT_KEY="srscint.localDraft.v1";let draftReady=false,detailCache=new Map(),detailPending=new Map(),generation=0,sourceRequest=0,detailsState="idle",detailsError=0;
+function draftNotice(message){$("draftStatus").textContent=message}
+function clearDraft(){try{localStorage.removeItem(DRAFT_KEY);draftNotice("")}catch{draftNotice("Tokiko zirriborroa ezin izan da kendu.")}}
+function persistDraft(){
+ if(!draftReady)return;
+ if(stored){clearDraft();return}
+ if(!hasEdits()&&!recordId){clearDraft();return}
+ try{const d={schema:1,id:recordId,inputs:inputs(),pending:savePending,savedAt:new Date().toISOString()};localStorage.setItem(DRAFT_KEY,JSON.stringify(d));draftNotice("Zirriborroa gailu honetan gordeta · ez datu-basean.")}
+ catch{draftNotice("Ezin da tokiko zirriborroa gorde. Gorde datu-basean edo esportatu datuak.")}
+}
+function recoverDraft(){
+ try{const raw=localStorage.getItem(DRAFT_KEY);if(!raw)return;const d=JSON.parse(raw);if(d.schema!==1||!d.inputs||!Object.hasOwn(typeDefs,d.inputs.trialType))throw Error("formatua");restoreRecord({id:d.id||null,inputs:d.inputs,results:{}});stored=false;savePending=d.pending?.id&&d.pending?.signature?d.pending:null;showMissing=false;draftNotice("Tokiko zirriborroa berreskuratuta · ez datu-basean.")}
+ catch{draftNotice("Tokiko zirriborroa ezin izan da berreskuratu.")}
+}
+function invalidateDetails(){generation++;sourceRequest++;detailCache.clear();detailPending.clear();}
+async function detail(id){
+ if(detailCache.has(id))return detailCache.get(id);
+ if(detailPending.has(id))return detailPending.get(id);
+ const g=generation,p=api("get",{id}).then(d=>{if(g!==generation)throw Error("Konexioa aldatu da.");const rec=d.record;if(!rec||rec.id!==id||!rec.inputs)throw Error("Erregistro osatugabea.");detailCache.set(id,rec);return rec}).finally(()=>{if(detailPending.get(id)===p)detailPending.delete(id)});
+ detailPending.set(id,p);return p;
+}
+async function hydrate(rows){let next=0,failed=0;await Promise.all(Array.from({length:Math.min(3,rows.length)},async()=>{while(next<rows.length){let r=rows[next++];try{await detail(r.id)}catch{failed++}}}));return failed;}
+function typeOf(row){const rec=detailCache.get(row.id);return rec?inferType(rec):""}
+function typeLabel(t){return typeDefs[t]||"Mota zehaztu gabe"}
+function resultText(rec,target){
+ const a=rec.results||{},i=rec.inputs||{},f=n=>Number.isFinite(n)?Number(n.toPrecision(4)).toString().replace(".",","):"—";
+ if(target==="blankRef")return "V1 "+f(a.b1)+" · V2 "+f(a.b2)+" cpm";
+ if(target==="calRef")return i.ei+"Sr · V"+i.ev+" · ε "+f(a.E*100)+" %";
+ return "R "+f(a.R*100)+" %";
+}
+function compatible(rec,target){
+ const t=inferType(rec),a=rec.results||{},i=rec.inputs||{};
+ if(target==="blankRef")return ["blank","full"].includes(t)&&Number.isFinite(a.b1)&&Number.isFinite(a.b2)&&a.tb>0;
+ if(target==="calRef")return ["calibration","full"].includes(t)&&Number.isFinite(a.E)&&a.E>0&&a.E<=1&&["89","90"].includes(i.ei)&&["1","2"].includes(i.ev);
+ return ["recovery","full"].includes(t)&&Number.isFinite(a.R)&&a.R>0&&a.R<=1;
+}
+async function refreshSources(){
+ const n=++sourceRequest,targets=["blankRef","calRRef","sampleRRef","calRef"];
+ if(!key){for(const k of targets)$(k+"Select").replaceChildren(new Option("Konektatu datu-basera",""));return}
+ try{
+ const data=await api("list");if(n!==sourceRequest)return;
+ const rows=sort((data.records||[]).filter(r=>r.id!==recordId));
+ const failed=await hydrate(rows);if(n!==sourceRequest)return;
+ for(const k of targets){const el=$(k+"Select"),old=el.value;
+ el.replaceChildren(new Option(failed?"Hautatu erregistroa… (batzuk ezin eskuratu)":"Hautatu erregistro bateragarria…",""));
+ const candidates=rows.filter(r=>detailCache.has(r.id)&&compatible(detailCache.get(r.id),k));
+ for(const row of candidates){const rec=detailCache.get(row.id),i=rec.inputs,match=k==="calRef"&&(i.ei!==$("li").value||i.ev!==$("lv").value);el.add(new Option([i.sample||row.sample||"—",i.date||row.date,resultText(rec,k),match?"Beste isotopo/tarte bat":""].filter(Boolean).join(" · "),row.id))}
+ if([...el.options].some(o=>o.value===old))el.value=old;
+ if(!candidates.length)el.options[0].textContent=failed?"Ez dago egiaztatutako erregistrorik":"Ez dago erregistro bateragarririk";
+ }
+ }catch(e){if(n===sourceRequest&&kind()!=="blank"&&kind()!=="recovery")msg("Ezin izan dira lotzeko erregistroak eskuratu: "+e.message)}
+}
+
 const TYPES=[["blank","Hondoaren karakterizazioa","Zuria","experimental","activity"],["recovery","Errendimendu kimikoa","AAS bidezko masa-balantzea","experimental","flask"],["calibration","Detekzio-eraginkortasuna","Kalibrazioa","experimental","target"],["sample","Aktibitatearen determinazioa","Lagina","experimental","tube"],["simulation","Simulazioa","Erabaki-atalasea eta detekzio-muga","simulation","calculator"],["full","Saiakuntza osoa","Kalkulu-prozesu integratua","integrated","layers"]];
 const ICONS={
  activity:'<path d="M2.5 12h4.2l3-7.5 4.6 15 3-7.5h5.2"/>',
@@ -84,26 +137,59 @@ function render(){
  $("resumeTrial").hidden=!stored&&!hasEdits();
 }
 function reset(type="blank"){
- if(saving||linkBusy)return false;if(!stored&&hasEdits()&&!confirm("Gorde gabeko aldaketak baztertu?"))return false;
+ if(saving||linkBusy)return false;if(!stored&&hasEdits()&&!confirm("Gorde gabeko aldaketak eta tokiko zirriborroa baztertu?"))return false;clearDraft();
  for(const id of fieldIds)$(id).value=defaults[id];$("date").value=new Date().toLocaleDateString("sv-SE");$("trialType").value=type;recordId=null;stored=false;savePending=null;links={};legacyBlankEstimate=false;showMissing=false;setBlankCount(3);updatePanels(true);msg("");tab("work");calculate();return true;
 }
 function complete(){return stages.every(s=>(s.optional&&s.state!=="invalid")||s.state==="complete")}
 function state(){return complete()?"complete":"incomplete"}
 function beforeSave(){showMissing=true;render();return complete()||confirm("Saiakuntza osatu gabe dago edo datuak berrikusi behar dira. Osatu gabeko erregistro gisa gorde nahi duzu?")}
 function sort(rows,mode="recent"){return [...rows].sort((a,b)=>{if(mode==="code")return String(a.sample||"").localeCompare(String(b.sample||""),"eu");const x=String(a.savedAt||a.date||""),y=String(b.savedAt||b.date||"");return mode==="oldest"?x.localeCompare(y):y.localeCompare(x)})}
-function openRecord(id){if(saving||linkBusy)return;if(!stored&&hasEdits()&&!confirm("Gorde gabeko aldaketak baztertu?"))return;const before=JSON.stringify(inputs()),parent=recordId;linkBusy=true;api("get",{id}).then(d=>{if(JSON.stringify(inputs())!==before||recordId!==parent)throw Error("Saiakuntza aldatu da; saiatu berriz.");restoreRecord(d.record);showMissing=false;tab("work");calculate();msg("Erregistroa irekita. Aldaketak bertsio berri gisa gordeko dira.")}).catch(e=>msg(e.message)).finally(()=>{linkBusy=false})}
-function row(r){const root=text("div","","historyrow"),detail=text("div","","recordDetail"),b=text("b",r.sample||"—"),small=text("small",String(r.date||r.savedAt||"").slice(0,10)||"Data zehaztu gabe");small.title=r.id||"";detail.append(b,small);const btn=text("button","Ireki →");btn.type="button";btn.onclick=()=>openRecord(r.id);root.append(detail,btn);return root}
+function openRecord(id,copy=false){if(saving||linkBusy)return;if(!stored&&hasEdits()&&!confirm("Gorde gabeko aldaketak eta tokiko zirriborroa baztertu?"))return;const before=JSON.stringify(inputs()),parent=recordId;linkBusy=true;detail(id).then(rec=>{if(JSON.stringify(inputs())!==before||recordId!==parent)throw Error("Saiakuntza aldatu da; saiatu berriz.");clearDraft();restoreRecord(rec);showMissing=false;if(copy)prepareCopy();tab("work");calculate();if(copy)persistDraft();msg(copy?"Kopia berria · jatorrizko erregistroa ez da aldatu.":"Erregistroa irekita. Aldaketak bertsio berri gisa gordeko dira.")}).catch(e=>msg(e.message)).finally(()=>{linkBusy=false})}
+function prepareCopy(){
+ // Duplicate conditions, not experimental observations or a historical version identifier.
+ const t=kind(),keepBlank=!!links.blankRef&&t!=="blank",oldCode=$("sample").value;
+ recordId=null;stored=false;savePending=null;legacyBlankEstimate=false;
+ $("sample").value="";$("date").value=new Date().toLocaleDateString("sv-SE");
+ for(const id of ["notes","qFile","qSample","qDate","qCycle","qComment","eg","egBefore","lg","c0","cw"])$(id).value=defaults[id];
+ if(!keepBlank){for(let n=0;n<MAX_BLANK;n++)for(let j=0;j<4;j++)$("b"+n+j).value="";$("blankCode").value="";delete links.blankRef;setBlankCount(3)}
+ // Calibration and recovery values linked to saved sources may be reused; manually entered values require re-entry.
+ if(!links.calRef){$("le").value="";$("ure").value=""}
+ if(!links.sampleRRef){$("lr").value="";$("urr").value=""}
+ if(!links.calRRef){$("er").value="";$("effUR").value=""}
+ $("notes").value="Baldintzen kopia: "+oldCode+". Neurketa berrien datuak sartu.";
+ updatePanels(true);
+}
+function duplicateCurrent(){if(saving||linkBusy)return;if(!confirm("Oraingo saiakuntzaren baldintzak kopiatu? Neurketen emaitzak ez dira kopiatuko; gorde gabeko aldaketak baztertuko dira."))return;clearDraft();prepareCopy();tab("work");calculate();persistDraft();msg("Kopia berria; laginaren kodea eta neurketa berriak sartu.");$("sample").focus()}
+function lineage(id,all){
+ const by=new Map(all.map(r=>[r.id,r])),seen=new Set(),ancestors=new Set();let p=id;
+ while(p&&by.has(p)&&!ancestors.has(p)){ancestors.add(p);p=by.get(p).parent||null}
+ const roots=[...ancestors],root=roots.at(-1),result=[];let queue=[root];
+ while(queue.length){const k=queue.shift();if(seen.has(k)||!by.has(k))continue;seen.add(k);result.push(by.get(k));for(const row of all)if(row.parent===k&&!seen.has(row.id))queue.push(row.id)}
+ return result;
+}
+async function showVersions(id){
+ const box=$("versionRows");box.replaceChildren(text("p","Bertsioak eskuratzen…","note"));$("versionDialog").showModal();
+ const g=generation;try{const data=await api("list");if(g!==generation)return;const rows=data.records||[],failed=await hydrate(rows);if(g!==generation)return;const all=rows.map(r=>detailCache.get(r.id)).filter(Boolean);if(!all.some(r=>r.id===id))throw Error("Erregistroa ezin izan da eskuratu.");
+ const versions=lineage(id,all);box.replaceChildren();if(failed)box.append(text("p","Erregistro batzuk ezin izan dira eskuratu; historia osatugabea izan daiteke.","note"));
+ if(!versions.length)throw Error("Ez dago bertsio eskuragarririk.");
+ if(versions.some(r=>r.parent&&!all.some(x=>x.id===r.parent)))box.append(text("p","Aurreko erregistro bat ez dago eskuragarri.","note"));
+ for(const rec of versions){const row=text("div","","historyrow"),d=text("div","","recordDetail");d.append(text("b",rec.inputs.sample||rec.id),text("small",[rec.inputs.date,rec.id===id?"Hautatutako bertsioa":"",rec.parent?"Aurrekoa: "+rec.parent:"Hasierako erregistroa"].filter(Boolean).join(" · ")));const b=text("button","Ireki");b.type="button";b.onclick=()=>{$("versionDialog").close();openRecord(rec.id)};row.append(d,b);box.append(row)}
+ }catch(e){box.replaceChildren(text("p",e.message,"note"))}
+}
+function row(r){const root=text("div","","historyrow"),d=text("div","","recordDetail"),rec=detailCache.get(r.id),t=typeOf(r),title=text("b",r.sample||rec?.inputs.sample||"—"),meta=text("small",[String(r.date||rec?.inputs.date||r.savedAt||"").slice(0,10),typeLabel(t),rec?.inputs.workspaceStatus==="incomplete"?"Kalkulua osatu gabe":rec?.inputs.workspaceStatus==="complete"?"Kalkulua osatuta":""].filter(Boolean).join(" · "));meta.title=r.id||"";d.append(title,meta);const actions=text("div","","recordActions");for(const [label,action] of [["Bertsioak",()=>showVersions(r.id)],["Bikoiztu",()=>openRecord(r.id,true)],["Ireki →",()=>openRecord(r.id)]]){const btn=text("button",label);btn.type="button";btn.onclick=action;actions.append(btn)}root.append(d,actions);return root}
 function empty(box,message){box.replaceChildren(text("p",message,"emptyState"))}
 function renderRecords(){const list=$("records"),count=$("recordCount");if(loadState==="loading"){empty(list,"Erregistroak eskuratzen…");count.textContent="";return}
  if(loadState==="error"||!key){empty(list,"Ezin izan dira erregistroak eskuratu. Egiaztatu konexioa eta sakatu Eguneratu.");count.textContent="";return}
- const q=$("recordSearch").value.trim().toLowerCase(),rows=sort(records.filter(r=>[r.sample,r.date,r.savedAt,r.id].some(x=>String(x||"").toLowerCase().includes(q))),$("recordOrder").value);list.replaceChildren(...rows.map(row));count.textContent=rows.length+" / "+records.length+" erregistro";
- if(!rows.length)empty(list,q?"Ez dago bilaketarekin bat datorren erregistrorik.":"Ez dago erregistrorik.");
+ const q=$("recordSearch").value.trim().toLowerCase(),filter=$("recordType").value,rows=sort(records.filter(r=>(!filter||typeOf(r)===filter)&&[r.sample,r.date,r.savedAt,r.id,typeLabel(typeOf(r))].some(x=>String(x||"").toLowerCase().includes(q))),$("recordOrder").value);list.replaceChildren(...rows.map(row));count.textContent=rows.length+" / "+records.length+" erregistro";
+ if(detailsState==="loading")count.textContent+=" · motak eskuratzen…";
+ if(detailsError)count.textContent+=" · "+detailsError+" mota egiaztatu gabe";
+ if(!rows.length)empty(list,q||filter?"Ez dago iragazkiekin bat datorren erregistrorik.":"Ez dago erregistrorik.");
 }
-async function loadRecords(){const n=++request;if(!key){records=[];loadState="error";renderRecords();return}loadState="loading";renderRecords();try{const data=await api("list");if(n!==request)return;records=data.records||[];loadState="ready";renderRecords();status("konektatuta")}catch(e){if(n!==request)return;records=[];loadState="error";renderRecords();if(activeTab==="history")msg(e.message)}}
-function forget(){++request;records=[];loadState="error";renderRecords()}
+async function loadRecords(){const n=++request;if(!key){records=[];loadState="error";renderRecords();return}loadState="loading";detailsError=0;renderRecords();try{const data=await api("list");if(n!==request)return;records=data.records||[];loadState="ready";detailsState="loading";renderRecords();status("konektatuta");const failed=await hydrate(records);if(n!==request)return;detailsError=failed;detailsState="ready";renderRecords()}catch(e){if(n!==request)return;records=[];loadState="error";renderRecords();if(activeTab==="history")msg(e.message)}}
+function forget(){++request;invalidateDetails();records=[];loadState="error";renderRecords()}
 function init(){for(const [type,label,desc,family,icon] of TYPES){const root=$(family==="experimental"?"homeTypes":"homeTools")||$("homeTypes"),b=text("button","","homeType");b.type="button";b.dataset.type=type;b.dataset.family=family;const square=text("span","","typeIcon");square.innerHTML=iconMarkup(icon);square.setAttribute("aria-hidden","true");const labels=text("span","","typeLabels");labels.append(text("b",label),text("small",desc));const arrow=text("span","","typeArrow");arrow.innerHTML=iconMarkup("arrow");arrow.setAttribute("aria-hidden","true");b.append(square,labels,arrow);b.onclick=()=>reset(type);root.append(b)}
- $("resumeTrial").onclick=()=>tab("work");$("recordSearch").oninput=renderRecords;$("recordOrder").onchange=renderRecords;
+ $("resumeTrial").onclick=()=>tab("work");$("recordSearch").oninput=renderRecords;$("recordOrder").onchange=renderRecords;$("recordType").onchange=renderRecords;$("duplicateTrial").onclick=duplicateCurrent;$("closeVersions").onclick=()=>$("versionDialog").close();recoverDraft();draftReady=true;
  window.addEventListener("beforeunload",e=>{if(!stored&&hasEdits()){e.preventDefault();e.returnValue="";}});
 }
-window.SrWorkspace={init,render,reset,beforeSave,loadRecords,forget,sort,validate,state};
+window.SrWorkspace={init,render,reset,beforeSave,loadRecords,forget,sort,validate,state,persistDraft,clearDraft,refreshSources,invalidateDetails,lineage,compatible};
 })();
