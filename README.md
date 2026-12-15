@@ -1,4 +1,4 @@
-# SrScint 1.7
+# SrScint 1.6
 Prototipo de TFG en euskera. Frontend estático, Google Sheets como registro privado, Google Apps Script como API. No validado por el laboratorio.
 
 ## Instalación
@@ -19,11 +19,3 @@ Diseño: retícula de 12 columnas, Uniberdea #5FD790, blanco y Lurra #EEECE9, se
 - Los selectores consultan los registros por `list` y `get` y muestran únicamente candidatos con magnitudes compatibles. Los fallos de lectura se indican; si falta el identificador de la revisión anterior en la respuesta de la API, no se puede garantizar una genealogía completa.
 - La API y el formato de registro 0.2 permanecen sin cambios. No se sobrescriben ni borran ensayos desde la aplicación.
 - La versión de interfaz no implica validación metrológica del método.
-
-## Importación de laboratorio (1.7)
-- Importadores separados para fondo (hasta 30 medidas), tasa y tiempo de una muestra, tasa y tiempo de calibración (incluida la medida anterior a la adición de trazador) y concentraciones de Sr por AAS (una celda por operación).
-- Se eligen manualmente hoja, filas, columnas y unidades; se presenta una vista previa y se requiere confirmación antes de reemplazar campos. La hoja `All samples`, si existe, se preselecciona, pero no se presupone su estructura. No se asignan automáticamente la identidad de la muestra, la ventana ni las condiciones experimentales.
-- CSV/TSV: análisis local con separador explícito; Excel XLS/XLSX: worker local que carga SheetJS CE 0.20.3 desde su CDN oficial bajo demanda (requiere acceso de red). No se envían los archivos de laboratorio a la API; las celdas y datos de origen solo forman parte del registro cuando se guarda explícitamente el ensayo. La lectura de libros Excel reales está pendiente de prueba en Safari. En caso de fallo de la biblioteca se puede exportar la hoja a CSV/TSV.
-- Se admiten CTIME textual, minutos, segundos o fracción de día Excel; las tasas se convierten a cpm y las concentraciones a mg/L. Se rechazan celdas con fórmulas, errores, texto no numérico o valores bajo LD expresados como desigualdad. No se calcula automáticamente una media de varias medidas de muestra/calibración.
-- `inputs.importSources` conserva nombre de archivo, hoja, celdas, valores originales, unidades y valores importados. Una edición de los campos correspondientes invalida la atribución directa; un reset o una duplicación elimina la procedencia directa. Se incluyen referencias en informes y exportaciones JSON/CSV. Se mantiene la API 0.2 y no se cambia el motor de cálculo. Los ficheros originales no se almacenan en la base de datos.
-- Verificación actual: datos CSV sintéticos, conversiones, rechazo de entradas incorrectas, vista previa antes de escritura en formulario, procedencia y recuperación. El worker se ha probado con una representación simulada de un libro; el fichero BPS2641SR.xls original no ha estado accesible para comprobar sus celdas.
