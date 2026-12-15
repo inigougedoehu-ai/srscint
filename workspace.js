@@ -63,7 +63,10 @@ const ICONS={
  tube:'<rect x="7.5" y="3" width="9" height="4" rx=".8"/><path d="M8.5 7v11a3 3 0 0 0 3 3h1a3 3 0 0 0 3-3V7M8.5 14h7"/>',
  calculator:'<rect x="5.5" y="2.5" width="13" height="19" rx="1.5"/><path d="M8.5 6h7v4h-7zM8.5 14h2m3 0h2m-7 4h2m3 0h2"/>',
  layers:'<path d="m12 3 9 4.5-9 4.5-9-4.5L12 3ZM3 12l9 4.5 9-4.5M3 16.5l9 4.5 9-4.5"/>',
- arrow:'<path d="M4.5 12h15m-5.5-5.5 5.5 5.5-5.5 5.5"/>'
+ arrow:'<path d="M4.5 12h15m-5.5-5.5 5.5 5.5-5.5 5.5"/>',
+ history:'<path d="M3 11a9 9 0 1 1 2.7 7.4M3 4v7h7M12 7v5l3 2"/>',
+ copy:'<rect x="8" y="8" width="12" height="13" rx="1.5"/><path d="M16 8V4a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h3"/>',
+ file:'<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zM14 3v5h5M8 13h8M8 17h6"/>'
 };
 function iconMarkup(name){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+(ICONS[name]||'')+'</svg>'}
 function updateTrialIdentity(){const type=TYPES.find(t=>t[0]===kind())||TYPES[0],icon=$("trialIcon");if(!icon)return;if(icon.dataset.type!==type[0]){icon.dataset.type=type[0];icon.dataset.family=type[3];icon.innerHTML=iconMarkup(type[4]);}$("trialKindTitle").textContent=type[1];}
@@ -176,7 +179,20 @@ async function showVersions(id){
  for(const rec of versions){const row=text("div","","historyrow"),d=text("div","","recordDetail");d.append(text("b",rec.inputs.sample||rec.id),text("small",[rec.inputs.date,rec.id===id?"Hautatutako bertsioa":"",rec.parent?"Aurrekoa: "+rec.parent:Object.prototype.hasOwnProperty.call(rec,"parent")?"Hasierako erregistroa":"Aurrekoa zehaztu gabe"].filter(Boolean).join(" · ")));const b=text("button","Ireki");b.type="button";b.onclick=()=>{$("versionDialog").close();openRecord(rec.id)};row.append(d,b);box.append(row)}
  }catch(e){box.replaceChildren(text("p",e.message,"note"))}
 }
-function row(r){const root=text("div","","historyrow"),d=text("div","","recordDetail"),rec=detailCache.get(r.id),t=typeOf(r),title=text("b",r.sample||rec?.inputs.sample||"—"),meta=text("small",[String(r.date||rec?.inputs.date||r.savedAt||"").slice(0,10),typeLabel(t),rec?.inputs.workspaceStatus==="incomplete"?"Kalkulua osatu gabe":rec?.inputs.workspaceStatus==="complete"?"Kalkulua osatuta":""].filter(Boolean).join(" · "));meta.title=r.id||"";d.append(title,meta);const actions=text("div","","recordActions");for(const [label,action] of [["Bertsioak",()=>showVersions(r.id)],["Bikoiztu",()=>openRecord(r.id,true)],["Ireki →",()=>openRecord(r.id)]]){const btn=text("button",label);btn.type="button";btn.onclick=action;actions.append(btn)}root.append(d,actions);return root}
+function row(r){
+ const root=text("div","","historyrow"),d=text("div","","recordDetail"),rec=detailCache.get(r.id),t=typeOf(r),type=TYPES.find(x=>x[0]===t);
+ const title=text("b",r.sample||rec?.inputs.sample||"—"),meta=text("small",[String(r.date||rec?.inputs.date||r.savedAt||"").slice(0,10),typeLabel(t),rec?.inputs.workspaceStatus==="incomplete"?"Kalkulua osatu gabe":rec?.inputs.workspaceStatus==="complete"?"Kalkulua osatuta":""].filter(Boolean).join(" · "));
+ meta.title=r.id||"";d.append(title,meta);
+ const identity=text("div","","recordIdentity"),symbol=text("span","","typeIcon recordIcon");symbol.dataset.family=type?.[3]||"unknown";symbol.innerHTML=iconMarkup(type?.[4]||"file");symbol.setAttribute("aria-hidden","true");identity.append(symbol,d);
+ const actions=text("div","","recordActions");
+ for(const [label,icon,action] of [["Bertsioak","history",()=>showVersions(r.id)],["Bikoiztu","copy",()=>openRecord(r.id,true)],["Ireki","arrow",()=>openRecord(r.id)]]){
+   const primary=icon==="arrow",btn=text("button","","recordAction "+(primary?"recordOpen":"recordIconAction"));btn.type="button";btn.title=label;btn.setAttribute("aria-label",label+" · "+title.textContent);btn.onclick=action;
+   if(primary){btn.append(text("span",label));const arrow=text("span","","recordActionGlyph");arrow.innerHTML=iconMarkup(icon);btn.append(arrow)}
+   else{btn.innerHTML=iconMarkup(icon)}
+   actions.append(btn)
+ }
+ root.append(identity,actions);return root
+}
 function empty(box,message){box.replaceChildren(text("p",message,"emptyState"))}
 function renderRecords(){const list=$("records"),count=$("recordCount");if(loadState==="loading"){empty(list,"Erregistroak eskuratzen…");count.textContent="";return}
  if(loadState==="error"||!key){empty(list,"Ezin izan dira erregistroak eskuratu. Egiaztatu konexioa eta sakatu Eguneratu.");count.textContent="";return}
