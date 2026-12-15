@@ -13,37 +13,6 @@ const subMap={"ᵦ":"B","ᵥ":"w","ᵤ":"U","ₐ":"a","ₜ":"t","ₓ":"x","ₗ":
 function rich(x,typography,family,bold){let out=[],buf="",font=family;const flush=()=>{if(buf){out.push({text:buf,font});buf=""}};const fontFor=c=>!typography||typography.has(family,bold,c.codePointAt(0))?family:"Roboto";for(let c of String(x??"")){if(c in subMap){flush();const t=subMap[c];out.push({text:t,sub:true,fontSize:7,font:fontFor(t)});continue}if(c==="\u0304")c="\u00AF";const next=fontFor(c);if(next!==font){flush();font=next}buf+=c}flush();return out.length?out:[{text:"",font:family}];}
 const textFactory=typography=>(x,extra={})=>{const font=extra.font||(typography?"EHUSans":"Roboto");return {text:rich(x,typography,font,!!extra.bold),...extra,font}};
 const xml=x=>String(x).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
-function formulaRenderer(){
-  const ctx=document.createElement("canvas").getContext("2d");
-  const glyph=(v,size,italic=false)=>{v=String(v).replaceAll("\u0304","\u00AF");ctx.font=(italic?"italic ":"")+size+"px Arial";let width=Math.max(1,ctx.measureText(v).width*1.08);return {w:width,a:size*.84,d:size*.27,draw:(x,y)=>'<text x="'+x+'" y="'+y+'" font-family="Roboto" font-size="'+size+'"'+(italic?' font-style="italic"':'')+' fill="'+INK+'">'+xml(v)+'</text>'};};
-  const line=(x1,y1,x2,y2)=>'<path d="M'+x1+' '+y1+' L'+x2+' '+y2+'" fill="none" stroke="'+INK+'" stroke-width=".65"/>';
-  function seq(parts,gap=1.6){if(!parts.length)return glyph("",10);const a=Math.max(...parts.map(p=>p.a)),d=Math.max(...parts.map(p=>p.d)),w=parts.reduce((s,p)=>s+p.w,0)+gap*(parts.length-1);return {w,a,d,draw:(x,y)=>{let b=x;return parts.map(p=>{let s=p.draw(b,y);b+=p.w+gap;return s;}).join("");}};}
-  function fraction(n,d,s){let w=Math.max(n.w,d.w)+5,a=n.a+n.d+4,dn=d.a+d.d+4;return{w,a,d:dn,draw:(x,y)=>n.draw(x+(w-n.w)/2,y-3-n.d)+line(x,y,x+w,y)+d.draw(x+(w-d.w)/2,y+3+d.a)};}
-  function root(p,s){const left=9,a=p.a+4,d=p.d+1,w=p.w+left+2;return{w,a,d,draw:(x,y)=>'<path d="M'+x+' '+(y-2)+' l3 2 l3 '+(p.d+1)+' L'+(x+left)+' '+(y-p.a-2)+' H'+(x+w)+'" fill="none" stroke="'+INK+'" stroke-width=".8"/>'+p.draw(x+left+1,y)};}
-  function script(b,p,up){const y=up?-b.a*.64:b.d+2;return{w:b.w+p.w+1,a:Math.max(b.a,p.a-y),d:Math.max(b.d,p.d+y),draw:(x,z)=>b.draw(x,z)+p.draw(x+b.w,z+y)};}
-  const over=b=>({w:b.w,a:b.a+3,d:b.d,draw:(x,y)=>b.draw(x,y)+line(x,y-b.a-1,x+b.w,y-b.a-1)});
-  function math(el,size=11){const name=el.localName.toLowerCase(),kids=Array.from(el.children);
-    if(["mi","mn","mo","mtext"].includes(name))return glyph(el.textContent,size,name==="mi"&&el.textContent.length===1);
-    if(name==="mfrac"&&kids.length===2)return fraction(math(kids[0],size*.9),math(kids[1],size*.9),size);
-    if(name==="msqrt")return root(seq(kids.map(k=>math(k,size))),size);
-    if((name==="msub"||name==="msup")&&kids.length===2)return script(math(kids[0],size),math(kids[1],size*.72),name==="msup");
-    if(name==="mover"&&kids.length===2)return over(math(kids[0],size));
-    return seq(kids.length?kids.map(k=>math(k,size)):[glyph(el.textContent,size)]);
-  }
-  // Numerical substitutions contain only controlled expression strings. Convert their
-  // top-level fractions, sums, powers and radicals without evaluating the expression.
-  function balance(s){let depth=0;for(let i=0;i<s.length;i++){if("([".includes(s[i]))depth++;if(")]".includes(s[i]))depth--;if(depth===0&&i!==s.length-1)return false;if(depth<0)return false;}return depth===0;}
-  function splitTop(s,ops){let depth=0,last=0,parts=[];for(let i=0;i<s.length;i++){const c=s[i];if(c==="("||c==="[")depth++;else if(c===")"||c==="]")depth--;else if(depth===0&&ops.includes(c)&&i>0){parts.push(s.slice(last,i).trim(),c);last=i+1;}}if(!parts.length)return null;parts.push(s.slice(last).trim());return parts;}
-  function numerical(s,size=9.5,level=0){s=s.trim();if(level>20||!s)return glyph(s,size);let parts;
-    for(const ops of ["=;","+-−","·×","/"]){parts=splitTop(s,ops);if(parts){if(ops==="/"&&parts.length===3)return fraction(numerical(parts[0],size*.92,level+1),numerical(parts[2],size*.92,level+1),size);return seq(parts.map((p,j)=>j%2?glyph(p,size):numerical(p,size,level+1)),2);}}
-    if(s.startsWith("√")&&s.length>1){let z=s.slice(1).trim();if((z.startsWith("(")&&z.endsWith(")")||z.startsWith("[")&&z.endsWith("]"))&&balance(z))z=z.slice(1,-1);return root(numerical(z,size,level+1),size);}
-    if(s.endsWith("²"))return script(numerical(s.slice(0,-1),size,level+1),glyph("2",size*.72),true);
-    if((s.startsWith("(")&&s.endsWith(")")||s.startsWith("[")&&s.endsWith("]"))&&balance(s))return seq([glyph(s[0],size),numerical(s.slice(1,-1),size,level+1),glyph(s.at(-1),size)],1);
-    return glyph(s.replaceAll("ᵦ","_B").replaceAll("ᵥ","_w").replaceAll("ᵢ","_i").replaceAll("ₐ","_a").replaceAll("ₜ","t").replaceAll("ₓ","x").replaceAll("ₗ","l"),size);
-  }
-  function svg(p,max,minimum=.68){const scale=Math.min(1,max/(p.w+6));if(scale<minimum)return null;let width=(p.w+6),height=p.a+p.d+5;return {svg:'<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+height+'" viewBox="0 0 '+width+' '+height+'">'+p.draw(3,p.a+2)+'</svg>',width:width*scale,height:height*scale,alignment:"center",margin:[0,1,0,1]};}
-  return {symbolic:(el,max)=>svg(math(el),max),numeric:(s,max)=>!s||/[0-9][eE][+-]?\d|—|kalkulatu gabe/.test(s)?null:svg(numerical(s),max,.83)};
-}
 function tableNode(el,annex,txt){
   const trs=Array.from(el.querySelectorAll("tr"));if(!trs.length)return null;
   const header=Array.from(trs[0].children).map(textOf),n=header.length;
@@ -66,7 +35,7 @@ function makeDefinition(report,logo,options){
     if(el.classList.contains("docCalc")){
       const label=textOf(el.querySelector("b")),expr=el.querySelector(".expression"),sub=textOf(el.querySelector(".substitution")),m=expr?.querySelector("math");
       const pair=rendered.get(textOf(expr)+"\n"+sub),number=++eqNumber;
-      const equation=pair?.symbolic||txt(pair?.tex||textOf(expr),{fontSize:11,alignment:"center",margin:[0,5,0,5]});
+      const equation=pair?.symbolic||txt(expr?.getAttribute("data-equation")||textOf(expr),{fontSize:11,alignment:"center",margin:[0,5,0,5]});
       const numeric=pair?.numeric||txt(sub,{fontSize:10,alignment:"center",margin:[0,5,0,5]});
       return {stack:[{columns:[txt(label,{bold:true,fontSize:10.4}),txt("("+number+")",{fontSize:9,color:MUTED,alignment:"right",width:36})]},equation,numeric],unbreakable:true,margin:[0,5,0,12]};
     }
