@@ -39,7 +39,7 @@ function compatible(rec,target){
  return ["recovery","full"].includes(t)&&Number.isFinite(a.R)&&a.R>0&&a.R<=1;
 }
 async function refreshSources(){
- const n=++sourceRequest,targets=["blankRef","calRRef","sampleRRef","calRef"];
+ const n=++sourceRequest,targets=({blank:[],recovery:[],simulation:["blankRef"],calibration:["blankRef","calRRef"],sample:["blankRef","sampleRRef","calRef"],full:["blankRef","calRRef","sampleRRef","calRef"]})[kind()]||[];if(!targets.length)return;
  if(!key){for(const k of targets)$(k+"Select").replaceChildren(new Option("Konektatu datu-basera",""));return}
  try{
  const data=await api("list");if(n!==sourceRequest)return;
@@ -150,7 +150,7 @@ function prepareCopy(){
  const t=kind(),keepBlank=!!links.blankRef&&t!=="blank",oldCode=$("sample").value;
  recordId=null;stored=false;savePending=null;legacyBlankEstimate=false;
  $("sample").value="";$("date").value=new Date().toLocaleDateString("sv-SE");
- for(const id of ["notes","qFile","qSample","qDate","qCycle","qComment","eg","egBefore","lg","c0","cw"])$(id).value=defaults[id];
+ for(const id of ["notes","qFile","qSample","qDate","qCycle","qComment","eg","egBefore","lg","mass","aliquot","vw","c0","cw","uMass0","uMassW"])$(id).value=defaults[id];
  if(!keepBlank){for(let n=0;n<MAX_BLANK;n++)for(let j=0;j<4;j++)$("b"+n+j).value="";$("blankCode").value="";delete links.blankRef;setBlankCount(3)}
  // Calibration and recovery values linked to saved sources may be reused; manually entered values require re-entry.
  if(!links.calRef){$("le").value="";$("ure").value=""}
@@ -159,7 +159,7 @@ function prepareCopy(){
  $("notes").value="Baldintzen kopia: "+oldCode+". Neurketa berrien datuak sartu.";
  updatePanels(true);
 }
-function duplicateCurrent(){if(saving||linkBusy)return;if(!confirm("Oraingo saiakuntzaren baldintzak kopiatu? Neurketen emaitzak ez dira kopiatuko; gorde gabeko aldaketak baztertuko dira."))return;clearDraft();prepareCopy();tab("work");calculate();persistDraft();msg("Kopia berria; laginaren kodea eta neurketa berriak sartu.");$("sample").focus()}
+function duplicateCurrent(){if(saving||linkBusy)return;if(!confirm("Oraingo saiakuntzaren baldintzak kopiatu? Neurketa berrien datuak berriz sartu beharko dira. Oraingo zirriborroa ordeztuko da."))return;clearDraft();prepareCopy();tab("work");calculate();persistDraft();msg("Kopia berria; laginaren kodea eta neurketa berriak sartu.");$("sample").focus()}
 function lineage(id,all){
  const by=new Map(all.map(r=>[r.id,r])),seen=new Set(),ancestors=new Set();let p=id;
  while(p&&by.has(p)&&!ancestors.has(p)){ancestors.add(p);p=by.get(p).parent||null}
@@ -169,11 +169,11 @@ function lineage(id,all){
 }
 async function showVersions(id){
  const box=$("versionRows");box.replaceChildren(text("p","Bertsioak eskuratzen…","note"));$("versionDialog").showModal();
- const g=generation;try{const data=await api("list");if(g!==generation)return;const rows=data.records||[],failed=await hydrate(rows);if(g!==generation)return;const all=rows.map(r=>detailCache.get(r.id)).filter(Boolean);if(!all.some(r=>r.id===id))throw Error("Erregistroa ezin izan da eskuratu.");
+ const g=generation;try{const data=await api("list");if(g!==generation)return;const rows=data.records||[],failed=await hydrate(rows);if(g!==generation)return;const all=rows.map(r=>{const rec=detailCache.get(r.id);return rec?{...rec,...(!Object.prototype.hasOwnProperty.call(rec,"parent")&&Object.prototype.hasOwnProperty.call(r,"parent")?{parent:r.parent}:{})}:null}).filter(Boolean);if(!all.some(r=>r.id===id))throw Error("Erregistroa ezin izan da eskuratu.");
  const versions=lineage(id,all);box.replaceChildren();if(failed)box.append(text("p","Erregistro batzuk ezin izan dira eskuratu; historia osatugabea izan daiteke.","note"));
- if(!versions.length)throw Error("Ez dago bertsio eskuragarririk.");
+ if(!versions.length)throw Error("Ez dago bertsio eskuragarririk.");if(all.some(r=>!Object.prototype.hasOwnProperty.call(r,"parent")))box.append(text("p","APIak ez du erregistro guztien aurreko IDa itzuli; ezin da bertsioen historia osoa bermatu.","note"));
  if(versions.some(r=>r.parent&&!all.some(x=>x.id===r.parent)))box.append(text("p","Aurreko erregistro bat ez dago eskuragarri.","note"));
- for(const rec of versions){const row=text("div","","historyrow"),d=text("div","","recordDetail");d.append(text("b",rec.inputs.sample||rec.id),text("small",[rec.inputs.date,rec.id===id?"Hautatutako bertsioa":"",rec.parent?"Aurrekoa: "+rec.parent:"Hasierako erregistroa"].filter(Boolean).join(" · ")));const b=text("button","Ireki");b.type="button";b.onclick=()=>{$("versionDialog").close();openRecord(rec.id)};row.append(d,b);box.append(row)}
+ for(const rec of versions){const row=text("div","","historyrow"),d=text("div","","recordDetail");d.append(text("b",rec.inputs.sample||rec.id),text("small",[rec.inputs.date,rec.id===id?"Hautatutako bertsioa":"",rec.parent?"Aurrekoa: "+rec.parent:Object.prototype.hasOwnProperty.call(rec,"parent")?"Hasierako erregistroa":"Aurrekoa zehaztu gabe"].filter(Boolean).join(" · ")));const b=text("button","Ireki");b.type="button";b.onclick=()=>{$("versionDialog").close();openRecord(rec.id)};row.append(d,b);box.append(row)}
  }catch(e){box.replaceChildren(text("p",e.message,"note"))}
 }
 function row(r){const root=text("div","","historyrow"),d=text("div","","recordDetail"),rec=detailCache.get(r.id),t=typeOf(r),title=text("b",r.sample||rec?.inputs.sample||"—"),meta=text("small",[String(r.date||rec?.inputs.date||r.savedAt||"").slice(0,10),typeLabel(t),rec?.inputs.workspaceStatus==="incomplete"?"Kalkulua osatu gabe":rec?.inputs.workspaceStatus==="complete"?"Kalkulua osatuta":""].filter(Boolean).join(" · "));meta.title=r.id||"";d.append(title,meta);const actions=text("div","","recordActions");for(const [label,action] of [["Bertsioak",()=>showVersions(r.id)],["Bikoiztu",()=>openRecord(r.id,true)],["Ireki →",()=>openRecord(r.id)]]){const btn=text("button",label);btn.type="button";btn.onclick=action;actions.append(btn)}root.append(d,actions);return root}
