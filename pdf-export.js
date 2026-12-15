@@ -47,47 +47,45 @@ function formulaRenderer(){
 function tableNode(el,annex,txt){
   const trs=Array.from(el.querySelectorAll("tr"));if(!trs.length)return null;
   const header=Array.from(trs[0].children).map(textOf),n=header.length;
-  const widths=n===5?[33,96,"*","*","*"]:n===4?(header[1]==="Ikurra"?["*",54,79,53]:["*",79,79,49]):n===3?["*",105,65]:[126,"*"];
+  const widths=n===5?[53,92,"*","*","*"]:n===4?(header[1]==="Ikurra"?["*",54,79,53]:["*",79,79,49]):n===3?["*",105,65]:[112,"*"];
   const body=trs.map((tr,j)=>Array.from(tr.children).map((cell,k)=>{
     const a=cell.classList.contains("numCell")?"right":(header[k]==="Unitatea"?"left":"left");
-    return txt(textOf(cell),{alignment:a,bold:j===0||tr.classList.contains("emphasis"),fontSize:j===0?8.4:annex?8.8:8.4,color:INK,fillColor:j===0?PAPER:undefined});
+    return txt(textOf(cell),{alignment:a,bold:j===0||tr.classList.contains("emphasis"),fontSize:j===0?9.5:9.6,color:INK,fillColor:j===0?PAPER:undefined});
   }));
-  const result={table:{headerRows:1,keepWithHeaderRows:1,dontBreakRows:true,widths,body},layout:{hLineWidth:(i,node)=>i===0||i===node.table.body.length?0.65:0.35,vLineWidth:()=>0,hLineColor:()=>LINE,paddingLeft:()=>4,paddingRight:()=>4,paddingTop:()=>annex?1.8:1.3,paddingBottom:()=>annex?1.8:1.3},margin:[0,1,0,2]};
+  const result={table:{headerRows:1,keepWithHeaderRows:1,dontBreakRows:true,widths,body},layout:{hLineWidth:(i,node)=>i===0||i===node.table.body.length?0.65:0.35,vLineWidth:()=>0,hLineColor:()=>LINE,paddingLeft:()=>4,paddingRight:()=>4,paddingTop:()=>4,paddingBottom:()=>4},margin:[0,4,0,8]};
   return trs.length<=6?{stack:[result],unbreakable:true}:result;
 }
 function makeDefinition(report,logo,options){
-  const annex=!!options.annex,code=options.code||"SrScint",title=annex?"Kalkulu-eranskina":"Txosten teknikoa",math=formulaRenderer(),content=[],typography=options.typography||null,txt=textFactory(typography),sans=typography?"EHUSans":"Roboto",serif=typography?"EHUSerif":"Roboto";
+  const annex=!!options.annex,code=options.code||"SrScint",title=annex?"Kalkulu-eranskina":"Txosten teknikoa",content=[],typography=options.typography||null,txt=textFactory(typography),sans=typography?"EHUSans":"Roboto",serif=typography?"EHUSerif":"Roboto",rendered=options.rendered||new Map();let eqNumber=0;
   const h2=report.querySelector("h2"),state=report.querySelector(".docState"),meta=Array.from(report.querySelectorAll(".docMeta div"));
-  content.push(txt(textOf(h2),{fontSize:annex?16:15,bold:true,margin:[0,0,0,2]}),txt(textOf(state),{fontSize:8.5,color:MUTED,margin:[0,0,0,4]}));
-  const metaCells=meta.filter(e=>!["Erregistroaren IDa","Saiakuntzaren kodea","Data"].includes(textOf(e.querySelector("span")))).map(e=>({stack:[txt(textOf(e.querySelector("span")),{fontSize:8,color:MUTED}),txt(textOf(e.querySelector("b")),{fontSize:9.5,bold:true})],margin:[0,0,0,2]}));
-  for(let j=0;j<metaCells.length;j+=3){let columns=metaCells.slice(j,j+3);while(columns.length<3)columns.push({text:""});content.push({columns,columnGap:10,margin:[0,0,0,2]});}
+  content.push(txt(textOf(h2),{fontSize:18,bold:true,margin:[0,0,0,5]}),txt(textOf(state),{fontSize:9.5,color:MUTED,margin:[0,0,0,12]}));
+  const metaCells=meta.filter(e=>!["Erregistroaren IDa","Saiakuntzaren kodea","Data"].includes(textOf(e.querySelector("span")))).map(e=>({stack:[txt(textOf(e.querySelector("span")),{fontSize:8.8,color:MUTED}),txt(textOf(e.querySelector("b")),{fontSize:11,bold:true})],margin:[0,0,0,5]}));
+  for(let j=0;j<metaCells.length;j+=3){let columns=metaCells.slice(j,j+3);while(columns.length<3)columns.push({text:""});content.push({columns,columnGap:14,margin:[0,0,0,4]});}
   function node(el){
     if(el.tagName==="TABLE")return tableNode(el,annex,txt);
     if(el.classList.contains("docCalc")){
       const label=textOf(el.querySelector("b")),expr=el.querySelector(".expression"),sub=textOf(el.querySelector(".substitution")),m=expr?.querySelector("math");
-      let equation=m?math.symbolic(m,CW-12):null;
-      if(!equation)equation=math.numeric(textOf(expr),CW-12)||txt(textOf(expr),{fontSize:10,alignment:"center",margin:[0,3,0,3]});
-      let numeric=math.numeric(sub,CW-12)||txt(sub,{fontSize:9,margin:[0,1,0,0]});
-      const together=equation.svg&&numeric.svg&&equation.width+numeric.width+12<=CW;
-      const formulas=together?[{columns:[{...equation,alignment:'left'},{...numeric,alignment:'left'}],columnGap:12}]:[equation,numeric];
-      return {stack:[txt(label,{bold:true,fontSize:9,margin:[0,0,0,0]}),...formulas],unbreakable:true,margin:[0,1,0,3]};
+      const pair=rendered.get(textOf(expr)+"\n"+sub),number=++eqNumber;
+      const equation=pair?.symbolic||txt(pair?.tex||textOf(expr),{fontSize:11,alignment:"center",margin:[0,5,0,5]});
+      const numeric=pair?.numeric||txt(sub,{fontSize:10,alignment:"center",margin:[0,5,0,5]});
+      return {stack:[{columns:[txt(label,{bold:true,fontSize:10.4}),txt("("+number+")",{fontSize:9,color:MUTED,alignment:"right",width:36})]},equation,numeric],unbreakable:true,margin:[0,5,0,12]};
     }
     if(el.classList.contains("docResultStatement"))return txt(textOf(el),{bold:true,fontSize:10,margin:[0,4,0,4]});
-    return txt(textOf(el),{font:serif,fontSize:annex?9.5:8.7,margin:[0,.5,0,1],lineHeight:1.08});
+    return txt(textOf(el),{font:serif,fontSize:10.6,margin:[0,2,0,5],lineHeight:1.24});
   }
   for(const section of report.querySelectorAll(".docBlock")){
     const kids=Array.from(section.children),heading=kids.shift();
     const label=textOf(heading),items=kids.map(node).filter(Boolean);
     if(!items.length)continue;
-    const hd=txt(label,{fontSize:10.2,bold:true,margin:[0,annex?4:3,0,2],headlineLevel:1});
+    const hd=txt(label,{fontSize:12,bold:true,margin:[0,12,0,5],headlineLevel:1});
     // A heading is kept with its first real item; longer tables paginate with repeated headers.
     const short=items.length===1&&(kids[0]?.tagName!=="TABLE"||kids[0].querySelectorAll("tr").length<=6);
     if(short)content.push({stack:[hd,items[0]],unbreakable:true});
     else{content.push(hd,...items);}
   }
-  const header=(page)=>({margin:[M,16,M,0],stack:[{columns:[{svg:logo,width:33,height:33,margin:[0,0,8,0]},{stack:[txt("SrScint · GrAL",{fontSize:10.5,bold:true}),txt("Estrontzio erradioaktiboaren determinazioa",{fontSize:7.7,color:MUTED})],margin:[0,4,0,0]},{stack:[txt(code,{fontSize:9,bold:true,alignment:"right"}),txt((options.date||"—")+" · v1.2",{fontSize:7.7,color:MUTED,alignment:"right"})],width:170,margin:[0,4,0,0]}]},{canvas:[{type:"line",x1:0,y1:1,x2:CW,y2:1,lineWidth:2,lineColor:GREEN}]}]});
+  const header=(page)=>({margin:[M,16,M,0],stack:[{columns:[{svg:logo,width:41,height:41,margin:[0,0,10,0]},{stack:[txt("SrScint · GrAL",{fontSize:11.5,bold:true}),txt("Estrontzio erradioaktiboaren determinazioa",{fontSize:7.7,color:MUTED})],margin:[0,4,0,0]},{stack:[txt(code,{fontSize:9,bold:true,alignment:"right"}),txt((options.date||"—")+" · v1.3",{fontSize:7.7,color:MUTED,alignment:"right"})],width:170,margin:[0,4,0,0]}]},{canvas:[{type:"line",x1:0,y1:1,x2:CW,y2:1,lineWidth:2,lineColor:GREEN}]}]});
   const footer=(page,pages)=>({margin:[M,0,M,17],stack:[{canvas:[{type:"line",x1:0,y1:0,x2:CW,y2:0,lineWidth:1,lineColor:GREEN}]},{columns:[txt(code,{fontSize:7.6,color:MUTED}),txt(title+" · "+page+" / "+pages,{fontSize:7.6,color:MUTED,alignment:"right"})],margin:[0,5,0,0]}]});
-  return {pageSize:"A4",pageMargins:[M,64,M,44],defaultStyle:{font:sans,fontSize:annex?9.5:9,color:INK,lineHeight:1.08},header,footer,content,info:{title:code+" · "+title,author:options.author||"SrScint",subject:"GrAL · "+title,creator:"SrScint 1.2"},pageBreakBefore:(current,following)=>current.headlineLevel===1&&following.length===0};
+  return {pageSize:"A4",pageMargins:[M,77,M,50],defaultStyle:{font:sans,fontSize:10.3,color:INK,lineHeight:1.18},header,footer,content,info:{title:code+" · "+title,author:options.author||"SrScint",subject:"GrAL · "+title,creator:"SrScint 1.3"},pageBreakBefore:(current,following)=>current.headlineLevel===1&&following.length===0};
 }
 async function download(report,options){
   if(!report?.querySelector(".docBlock"))throw new Error("Txostena ez dago prest.");
@@ -100,7 +98,8 @@ async function download(report,options){
   // pdfmake 0.2.20 replaces, rather than merges, the global VFS. Supply a complete per-document configuration.
   const baseVfs=window.vfs;if(!baseVfs?.["Roboto-Regular.ttf"])throw new Error("PDFko ordezko letra-tipoak ezin izan dira kargatu.");
   const fonts={...baseFonts,...(typography?.fonts||{})},vfs={...baseVfs,...(typography?.vfs||{})};
-  let dd=makeDefinition(snapshot,logo,{...options,typography});
+  const rendered=options.annex?await window.SrScintMath.prepare(snapshot):new Map();
+  let dd=makeDefinition(snapshot,logo,{...options,typography,rendered});
   let name=(options.code||"SrScint").replace(/[\\/:*?"<>|]+/g,"_")+"_"+(options.annex?"Kalkulu-eranskina":"Txostena")+".pdf";
   // Wait for PDF generation before announcing a download. No browser print dialogue.
   const blob=await new Promise((resolve,reject)=>{const timeout=setTimeout(()=>reject(new Error('PDF sorrera ez da osatu.')),30000);try{window.pdfMake.createPdf(dd,undefined,fonts,vfs).getBlob(b=>{clearTimeout(timeout);resolve(b)});}catch(e){clearTimeout(timeout);reject(e);}});
