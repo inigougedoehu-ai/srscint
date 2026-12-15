@@ -96,11 +96,14 @@ async function download(report,options){
   let response=await fetch("ehu-logo.svg",{credentials:"same-origin"});if(!response.ok)throw new Error("EHU logoa ezin izan da kargatu.");
   let logo=await response.text();logo=logo.slice(logo.indexOf("<svg"));if(!logo.startsWith("<svg"))throw new Error("EHU logoaren formatua ez da zuzena.");
   await window.SrEHUFonts?.ready();const typography=window.SrEHUFonts?.pdfConfig()||null;
-  if(typography){window.pdfMake.addVirtualFileSystem(typography.vfs);window.pdfMake.addFonts(typography.fonts)}
+  const baseFonts={Roboto:{normal:"Roboto-Regular.ttf",bold:"Roboto-Medium.ttf",italics:"Roboto-Italic.ttf",bolditalics:"Roboto-MediumItalic.ttf"}};
+  // pdfmake 0.2.20 replaces, rather than merges, the global VFS. Supply a complete per-document configuration.
+  const baseVfs=window.vfs;if(!baseVfs?.["Roboto-Regular.ttf"])throw new Error("PDFko ordezko letra-tipoak ezin izan dira kargatu.");
+  const fonts={...baseFonts,...(typography?.fonts||{})},vfs={...baseVfs,...(typography?.vfs||{})};
   let dd=makeDefinition(snapshot,logo,{...options,typography});
   let name=(options.code||"SrScint").replace(/[\\/:*?"<>|]+/g,"_")+"_"+(options.annex?"Kalkulu-eranskina":"Txostena")+".pdf";
   // Wait for PDF generation before announcing a download. No browser print dialogue.
-  const blob=await new Promise((resolve,reject)=>{const timeout=setTimeout(()=>reject(new Error('PDF sorrera ez da osatu.')),30000);try{window.pdfMake.createPdf(dd).getBlob(b=>{clearTimeout(timeout);resolve(b)});}catch(e){clearTimeout(timeout);reject(e);}});
+  const blob=await new Promise((resolve,reject)=>{const timeout=setTimeout(()=>reject(new Error('PDF sorrera ez da osatu.')),30000);try{window.pdfMake.createPdf(dd,undefined,fonts,vfs).getBlob(b=>{clearTimeout(timeout);resolve(b)});}catch(e){clearTimeout(timeout);reject(e);}});
   if(!(blob instanceof Blob)||blob.size<100)throw new Error("PDF fitxategia ez da sortu.");
   const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);return {typography:typography?"EHU":"Roboto"};
 }
