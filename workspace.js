@@ -24,7 +24,6 @@ async function detail(id){
  detailPending.set(id,p);return p;
 }
 async function hydrate(rows){let next=0,failed=0;await Promise.all(Array.from({length:Math.min(3,rows.length)},async()=>{while(next<rows.length){let r=rows[next++];try{await detail(r.id)}catch{failed++}}}));return failed;}
-async function readAnalysisRecords(){if(!key)throw Error("Konektatu datu-basera.");const g=generation,data=await api("list");if(g!==generation)throw Error("Konexioa aldatu da.");const rows=data.records||[],failed=await hydrate(rows);if(g!==generation)throw Error("Konexioa aldatu da.");return {records:rows.map(r=>{const rec=detailCache.get(r.id);return rec?{...rec,...(!Object.prototype.hasOwnProperty.call(rec,"parent")&&Object.prototype.hasOwnProperty.call(r,"parent")?{parent:r.parent}:{}),savedAt:r.savedAt||rec.savedAt||""}:null}).filter(Boolean),failed};}
 function typeOf(row){const rec=detailCache.get(row.id);return rec?inferType(rec):""}
 function typeLabel(t){return typeDefs[t]||"Mota zehaztu gabe"}
 function resultText(rec,target){
@@ -208,5 +207,5 @@ function init(){for(const [type,label,desc,family,icon] of TYPES){const root=$(f
  $("resumeTrial").onclick=()=>tab("work");$("recordSearch").oninput=renderRecords;$("recordOrder").onchange=renderRecords;$("recordType").onchange=renderRecords;$("duplicateTrial").onclick=duplicateCurrent;$("closeVersions").onclick=()=>$("versionDialog").close();recoverDraft();draftReady=true;
  window.addEventListener("beforeunload",e=>{if(!stored&&hasEdits()){e.preventDefault();e.returnValue="";}});
 }
-window.SrWorkspace={init,render,reset,beforeSave,loadRecords,forget,sort,validate,state,persistDraft,clearDraft,refreshSources,invalidateDetails,lineage,compatible,readAnalysisRecords};
+window.SrWorkspace={init,render,reset,beforeSave,loadRecords,forget,sort,validate,state,persistDraft,clearDraft,refreshSources,invalidateDetails,lineage,compatible};
 })();
